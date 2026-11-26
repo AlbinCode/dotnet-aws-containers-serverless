@@ -1,118 +1,88 @@
-# CLO24 - Inlämningsuppgift 2 🚀
+# .NET on AWS: containers and serverless
 
-Välkommen till mitt projekt för kursen **Cloud Development (CLO24)**.  
-Här demonstrerar jag två olika arkitekturmönster i AWS:  
+The same kind of .NET 8 service deployed in two AWS architectures: as containers in **Docker Swarm** on EC2, and as a serverless **AWS Lambda** function behind API Gateway. The serverless stack is defined with **AWS SAM**, the container infrastructure is started in **Terraform**, and every push is validated by **GitHub Actions**.
 
-1. **Containerbaserad miljö** - .NET Minimal API som körs i Docker Swarm på EC2.  
-2. **Serverless miljö** - .NET Lambda bakom API Gateway.  
+![.NET 8](https://img.shields.io/badge/.NET-8-512BD4) ![AWS](https://img.shields.io/badge/AWS-Lambda%20%7C%20EC2-FF9900) ![Terraform](https://img.shields.io/badge/IaC-Terraform%20%7C%20SAM-7B42BC) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-Målet är att visa förståelse för **molntjänster, säkerhet, automation (IaC)** och CI/CD.  
+## Architectures
 
----
+### Containers (Docker Swarm)
 
-## ✨ Features  
+- .NET 8 minimal API with `/` and `/health` endpoints
+- Runs as a Swarm service with two replicas behind Swarm's load balancing on an overlay network
 
-### Container (Swarm)  
-- .NET 8 Minimal API med endpoints `/` och `/health`.  
-- Körs som container i Docker Swarm med två replicas.  
-- Lastbalansering och overlay nätverk.  
-
-**Arkitektur:**  
 ```
-[Client] ---> [Swarm Manager] ---> [2x Worker Nodes] ---> [Minimal API Containers]
+Client ──> Swarm manager ──> 2 worker nodes ──> Minimal API containers
 ```
 
----
+### Serverless (AWS Lambda)
 
-### Serverless (Lambda)  
-- .NET 8 Lambda funktion som returnerar JSON.  
-- Körs bakom API Gateway (GET /).  
-- Lokal simulering via **LocalRunner** i Visual Studio.  
+- .NET 8 Lambda function that returns JSON
+- Exposed through API Gateway (`GET /`)
+- A local runner lets the function be executed and debugged without deploying
 
-**Arkitektur:**  
 ```
-[Client] ---> [API Gateway] ---> [AWS Lambda (.NET)] ---> [JSON Response]
+Client ──> API Gateway ──> AWS Lambda (.NET) ──> JSON response
 ```
 
----
+## Infrastructure as code and CI
 
-### Infrastructure as Code (IaC)  
-- **Terraform** (infra-docker/) för AWS VPC, EC2, Security Groups (placeholder).  
-- **AWS SAM** (infra-serverless/) för Lambda + API Gateway.  
+- **Terraform** (`infra-docker/`): AWS provider setup and the starting point for the VPC, EC2 and security groups of the container setup
+- **AWS SAM** (`infra-serverless/`): Lambda function and API Gateway
+- **GitHub Actions** (`.github/workflows/ci.yml`): builds both .NET projects, builds the Docker image and validates the Terraform and SAM templates
 
-### CI/CD  
-- GitHub Actions workflow (`.github/workflows/ci.yml`)  
-  - Bygger .NET projekten.  
-  - Bygger Docker image.  
-  - Validerar Terraform och SAM template.  
+## Security
 
----
+- Security groups only open ports 80 and 443
+- IAM roles follow least privilege
+- Secrets are kept in environment variables and GitHub secrets, never in code
 
-## 🛡 Säkerhet  
-- Security Groups: endast 80/443 öppna.  
-- IAM roller med principen “least privilege”.  
-- Hemligheter lagras i miljövariabler/Secrets.  
+## Tech stack
 
----
+C# (.NET 8) · Docker and Docker Swarm · AWS (EC2, Lambda, API Gateway, IAM, VPC) · Terraform · AWS SAM · GitHub Actions
 
-## 🛠 Technology Stack  
-- **C# (.NET 8)** - API och Lambda.  
-- **Docker + Docker Swarm** - Containerisering och skalning.  
-- **AWS (EC2, API Gateway, Lambda, IAM, VPC, SG)** - Molninfrastruktur.  
-- **Terraform** - Infrastruktur som kod (IaC).  
-- **AWS SAM** - Deployment av serverless.  
-- **GitHub Actions** – CI/CD automation.  
+## Run locally
 
----
+Minimal API in Docker:
 
-## 📂 Folder Structure  
-```
-.
-├── app-dotnet/           # Minimal API (.NET 8) + Dockerfile + docker-compose
-├── app-lambda-dotnet/    # Lambda-funktion (.NET 8) + LocalRunner
-├── infra-docker/         # Terraform-skiss (VPC, EC2, SG, IAM)
-├── infra-serverless/     # SAM-template för Lambda + API Gateway
-├── scripts/              # Hjälpskript (PowerShell)
-├── docs/                 # Rapport (PDF/Markdown)
-├── .github/workflows/    # CI/CD workflows
-└── README.md
-```
-
----
-
-## ▶️ How to Run Locally  
-
-### 1. Minimal API (Docker)  
-```powershell
+```bash
 cd app-dotnet
-docker build -t clo24-minapi:local .
-docker run -p 8080:8080 clo24-minapi:local
+docker build -t minimal-api:local .
+docker run -p 8080:8080 minimal-api:local
 ```
-Testa i webbläsare: [http://localhost:8080/](http://localhost:8080/)  
 
-### 2. Lambda funktion (LocalRunner)  
-```powershell
+Open http://localhost:8080/.
+
+Lambda function with the local runner:
+
+```bash
 cd app-lambda-dotnet
-dotnet build
 dotnet run --project LocalRunner/LocalRunner.csproj
 ```
-Förväntat resultat:  
+
+Expected output:
+
 ```json
 {"status":"ok","service":"dotnet-lambda","message":"Hej från Lambda (.NET)!"}
 ```
 
----
+## Verification
 
-## ✅ Verifiering  
-- **Swarm**: `docker service ls`, `docker service ps`, `GET /health` → “healthy”.  
-- **Lambda**: `dotnet run` (LocalRunner) → StatusCode 200 + JSON.  
+- **Swarm:** `docker service ls` and `docker service ps` show the replicas, and `GET /health` returns healthy
+- **Lambda:** the local runner returns status code 200 with JSON
 
----
+![GitHub Actions run](docs/Screenshots/github%20actions%20sucess.png)
 
-## 📄 Rapport  
-Se `docs/rapport.md` eller exporterad PDF.  
+## Project structure
 
----
+```
+app-dotnet/          Minimal API (.NET 8), Dockerfile, docker-compose, Swarm steps
+app-lambda-dotnet/   Lambda function (.NET 8) and local runner
+infra-docker/        Terraform for the container infrastructure
+infra-serverless/    SAM template for Lambda and API Gateway
+scripts/             Build script (PowerShell)
+docs/                Report and screenshots
+.github/workflows/   CI pipeline
+```
 
-## 🔗 Länk till repository  
-[GitHub Repo – CLO24 Inlämningsuppgift 2](https://github.com/OtrevligAbbe/CLO24-Inlamningsuppgift2-AlbinStenhoff)  
+A full write-up (in Swedish) is in [docs/rapport.md](docs/rapport.md).
